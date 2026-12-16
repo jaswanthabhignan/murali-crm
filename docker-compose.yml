@@ -1,0 +1,43 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: murali_crm_postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-murali_crm}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-murali_crm_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-murali_electronics_crm}
+    ports:
+      - "5432:5432"
+    volumes:
+      - murali_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-murali_crm} -d ${POSTGRES_DB:-murali_electronics_crm}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+    container_name: murali_crm_backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-murali_crm}:${POSTGRES_PASSWORD:-murali_crm_pass}@postgres:5432/${POSTGRES_DB:-murali_electronics_crm}
+      CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://localhost
+      AUTO_SEED: "true"
+    ports:
+      - "8000:8000"
+
+  frontend:
+    build:
+      context: ./frontend
+    container_name: murali_crm_frontend
+    depends_on:
+      - backend
+    ports:
+      - "3000:80"
+
+volumes:
+  murali_pg_data:
